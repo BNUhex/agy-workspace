@@ -91,7 +91,12 @@ class Welcome(Gtk.Overlay):
         center.append(hint)
         self.add_overlay(center)
 
-        self.changed = term.connect("contents-changed", self.refresh)
+        self.refresh_source = 0
+        self.contents_handler = term.connect("contents-changed", self.queue_refresh)
+        self.map_handler = term.connect("map", self.queue_refresh)
+        self.selection_handler = term.connect("selection-changed", self.queue_refresh)
+        self.adjustment = term.get_vadjustment()
+        self.scroll_handler = self.adjustment.connect("value-changed", self.queue_refresh)
         keys = Gtk.EventControllerKey.new()
         keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         keys.connect("key-pressed", self.on_key)
@@ -115,15 +120,35 @@ class Welcome(Gtk.Overlay):
         if self.presentable:
             self.presentable = False
             self.set_visible(False)
-            self.term.disconnect(self.changed)
+            if self.refresh_source:
+                GLib.source_remove(self.refresh_source)
+                self.refresh_source = 0
+            self.term.disconnect(self.contents_handler)
+            self.term.disconnect(self.map_handler)
+            self.term.disconnect(self.selection_handler)
+            self.adjustment.disconnect(self.scroll_handler)
             self.term.remove_controller(self.key_controller)
             self.term.remove_controller(self.click_controller)
 
-    def refresh(self, term):
-        if not self.presentable:
+    def queue_refresh(self, *_):
+        if self.term.get_mapped() and not self.refresh_source:
+            # Inspect the final frame once if scroll, selection and contents change together.
+            self.refresh_source = GLib.idle_add(self.refresh, priority=GLib.PRIORITY_HIGH_IDLE)
+
+    def refresh(self):
+        self.refresh_source = 0
+        term = self.term
+        if not term.get_mapped():
+            return
+        bottom = self.adjustment.get_upper() - self.adjustment.get_page_size()
+        if term.get_has_selection() or self.adjustment.get_value() < bottom - 0.5:
+            self.set_visible(False)
             return
         raw = term.get_text_format(Vte.Format.TEXT)
         screen = (raw[0] if isinstance(raw, tuple) else raw) or ""
+        if "Antigravity CLI" not in screen:
+            self.set_visible(False)
+            return
         lines = screen.splitlines()
         ready = (any("Antigravity CLI" in line for line in lines[:9]) and
                  any("就绪" in line or "? for shortcuts" in line for line in lines[-4:]))
@@ -189,12 +214,15 @@ class Session:
 
     @property
     def chat_id(self):
+        return self.resolve_chat_id()
+
+    def resolve_chat_id(self, needs_owner_check=None):
         known, current_id, _idle = self.term.handoff_state
+        fallback = current_id if known else current_id or self.conversation_id
         if not known or (not current_id and self.term.pending_first_id):
-            locked_id = self.term.locked_chat_id
-            if locked_id:
-                return locked_id
-        return current_id if known else current_id or self.conversation_id
+            if needs_owner_check is None or needs_owner_check(fallback):
+                return self.term.locked_chat_id or fallback
+        return fallback
 
 
 class Workspace(Adw.ApplicationWindow):
@@ -593,12 +621,30 @@ class Workspace(Adw.ApplicationWindow):
             if switch_from is not None and switch_from.ended and switch_from in self.sessions:
                 self.remove_session(switch_from)
 
+        def locked():
+            return conversation_in_use(self.store.shared_gemini, chat_id)
+
+        occupied_hint = None
+
+        def needs_owner_check(fallback):
+            nonlocal occupied_hint
+            # A tab launched with this ID may now own a different conversation.
+            # Keep verifying it. Other unknown tabs can only match via a live lock.
+            if fallback == chat_id:
+                return True
+            if occupied_hint is None:
+                try:
+                    occupied_hint = locked()
+                except (OSError, ValueError):
+                    occupied_hint = True
+            return occupied_hint
+
         matches = []
         for window in self.get_application().get_windows():
             if not isinstance(window, Workspace):
                 continue
             for session in window.sessions:
-                if session.ended or session.chat_id != chat_id:
+                if session.ended or session.resolve_chat_id(needs_owner_check) != chat_id:
                     continue
                 if session.account.id == account.id:
                     if can_open():
@@ -615,9 +661,7 @@ class Workspace(Adw.ApplicationWindow):
         def busy(message):
             self.confirm_close("对话仍在使用", message, retry, "重新检查", destructive=False)
 
-        def locked():
-            return conversation_in_use(self.store.shared_gemini, chat_id)
-
+        # Recheck after inspecting the tabs. The hint was only valid for that scan.
         try:
             occupied = locked()
         except (OSError, ValueError):

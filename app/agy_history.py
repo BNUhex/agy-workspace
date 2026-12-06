@@ -86,6 +86,7 @@ def owned_conversation_id(leader_pid, shared_gemini):
         if leader.joinpath("stat").read_text().rsplit(")", 1)[1].split()[4] == "0":
             return None
         presence = (Path(shared_gemini) / "antigravity-cli/presence").resolve(strict=True)
+        presence_prefix = str(presence) + os.sep
         queue = [leader_pid]
         seen = set()
         while queue:
@@ -103,21 +104,27 @@ def owned_conversation_id(leader_pid, shared_gemini):
                 continue
             # Stop the traversal at agy. Tool commands can launch nested CLIs
             # which have independent conversations.
-            for fd in (proc / "fd").iterdir():
-                try:
-                    target = Path(os.readlink(fd))
-                    if target.parent != presence or not re.fullmatch(IDENT + r"\.lock", target.name):
+            with os.scandir(proc / "fd") as descriptors:
+                for entry in descriptors:
+                    try:
+                        target = os.readlink(entry.path)
+                        if not target.startswith(presence_prefix):
+                            continue
+                        name = target[len(presence_prefix):]
+                        if not re.fullmatch(IDENT + r"\.lock", name):
+                            continue
+                        info = (proc / "fdinfo" / entry.name).read_text()
+                        inode = os.stat(target)
+                        if not os.path.samestat(inode, entry.stat()):
+                            continue
+                        lock = (rf"^lock:\s*\d+:\s+FLOCK\s+ADVISORY\s+WRITE\s+{pid}"
+                                rf"\s+[\da-fA-F:]+:{inode.st_ino}\s+0\s+EOF$")
+                        if re.search(lock, info, re.MULTILINE):
+                            found.add(name[:-5].lower())
+                            if len(found) > 1:
+                                return None
+                    except FileNotFoundError:
                         continue
-                    info = (proc / "fdinfo" / fd.name).read_text()
-                    inode = target.stat()
-                    if not os.path.samestat(inode, fd.stat()):
-                        continue
-                    lock = (rf"^lock:\s*\d+:\s+FLOCK\s+ADVISORY\s+WRITE\s+{pid}"
-                            rf"\s+[\da-fA-F:]+:{inode.st_ino}\s+0\s+EOF$")
-                    if re.search(lock, info, re.MULTILINE):
-                        found.add(target.stem.lower())
-                except FileNotFoundError:
-                    continue
         if len(found) == 1 and os.path.samestat(original, leader.stat()):
             chat_id = found.pop()
             # /new may immediately acquire a new UUID before any turn exists.

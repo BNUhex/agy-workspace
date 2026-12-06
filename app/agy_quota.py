@@ -24,6 +24,13 @@ class Bucket:
     reset: str = ""
 
 
+MISSING = Bucket("未提供")
+NATIVE_BUCKETS = {
+    "gemini-5h": ("Gemini", "5h"), "gemini-weekly": ("Gemini", "weekly"),
+    "3p-5h": ("Claude / GPT", "5h"), "3p-weekly": ("Claude / GPT", "weekly"),
+}
+
+
 def read_bucket(raw):
     if raw.get("disabled") is True:
         return Bucket("未启用")
@@ -122,18 +129,35 @@ def caption(text, style):
     return widget
 
 
-def meter(bucket):
-    box = Gtk.Box(spacing=7, hexpand=True)
-    box.set_tooltip_text(f"重置时间  {bucket.reset}" if bucket.reset else None)
-    if bucket.fraction is not None:
-        bar = Gtk.ProgressBar(fraction=bucket.fraction, hexpand=True, valign=Gtk.Align.CENTER)
-        bar.add_css_class("quota-meter")
+class QuotaMeter(Gtk.Box):
+    def __init__(self, bucket):
+        super().__init__(spacing=7, hexpand=True)
+        self.count = caption("", "quota-value")
+        self.append(self.count)
+        self.bar = None
+        self.bucket = None
+        self.set_bucket(bucket)
+
+    def set_bucket(self, bucket):
+        if self.bucket == bucket:
+            return
+        self.bucket = bucket
+        self.set_tooltip_text(f"重置时间  {bucket.reset}" if bucket.reset else None)
+        self.count.set_label(bucket.text)
+        if bucket.fraction is None:
+            if self.bar is not None:
+                self.remove(self.bar)
+                self.bar = None
+            return
+        if self.bar is None:
+            self.bar = Gtk.ProgressBar(hexpand=True, valign=Gtk.Align.CENTER)
+            self.bar.add_css_class("quota-meter")
+            self.prepend(self.bar)
+        self.bar.set_fraction(bucket.fraction)
         if bucket.fraction <= 0.1:
-            bar.add_css_class("low")
-        box.append(bar)
-    count = caption(bucket.text, "quota-value")
-    box.append(count)
-    return box
+            self.bar.add_css_class("low")
+        else:
+            self.bar.remove_css_class("low")
 
 
 class QuotaPanel(Gtk.Box):
@@ -157,6 +181,7 @@ class QuotaPanel(Gtk.Box):
         title.set_hexpand(True)
         header.append(title)
         self.status = caption("", "quota-updated")
+        self.status.set_tooltip_text("随当前会话更新。空闲时每分钟查询一次，也可立即刷新。")
         header.append(self.status)
         self.refresh = Gtk.Button.new_from_icon_name("view-refresh-symbolic")
         self.refresh.add_css_class("flat")
@@ -167,6 +192,7 @@ class QuotaPanel(Gtk.Box):
         header.append(self.refresh)
         self.append(header)
         self.grid = None
+        self.drawn_groups = None
         self.connect("map", self.mapped)
         self.connect("unmap", self.unmapped)
 
@@ -189,18 +215,21 @@ class QuotaPanel(Gtk.Box):
     def native_changed(self, term, observed, buckets):
         if self.session is None or term is not self.session.term:
             return
-        updates = {}
-        for family, name in (("gemini", "Gemini"), ("3p", "Claude / GPT")):
-            for window in ("5h", "weekly"):
-                bucket = buckets.get(f"{family}-{window}")
-                if isinstance(bucket, dict):
-                    updates.setdefault(name, {})[window] = read_bucket(bucket)
-        if not updates or self.native_sample == updates:
+        # A native redraw also sends reset_in_seconds. Only absolute resets are displayed.
+        signature = {key: (raw.get("remaining_fraction"), raw.get("remaining_amount"),
+                           raw.get("disabled"), raw.get("reset_time"))
+                     for key in NATIVE_BUCKETS if isinstance(raw := buckets.get(key), dict)}
+        if not signature or signature == self.native_sample:
             return
-        self.native_sample = updates
+        self.native_sample = signature
+        # A tab may replay cached values on focus; remember them even if a newer poll won.
         account = self.account_id
         if observed < self.last_good.get(account, 0):
             return
+        updates = {}
+        for key in signature:
+            name, window = NATIVE_BUCKETS[key]
+            updates.setdefault(name, {})[window] = read_bucket(buckets[key])
         self.last_good[account] = observed
         if account in self.inflight and observed > self.last_attempt[account]:
             changed = self.during_request[account]
@@ -276,14 +305,22 @@ class QuotaPanel(Gtk.Box):
             status = " · ".join(filter(None, [status, stamp.strftime("%H:%M:%S 更新")]))
         self.status.set_label(status or "等待读取")
         self.refresh.set_sensitive(not loading)
-        self.status.set_tooltip_text("随当前会话更新。空闲时每分钟查询一次，也可立即刷新。")
 
     def draw_sample(self):
         self.set_status()
+        groups = self.samples.get(self.account_id, (None, None, ""))[0]
+        previous = self.drawn_groups
+        if groups == previous:
+            return
+        self.drawn_groups = groups
+        if groups and previous and [name for name, _ in groups] == [name for name, _ in previous]:
+            for row, (_name, buckets) in enumerate(groups, 1):
+                for col, key in enumerate(("5h", "weekly"), 1):
+                    self.grid.get_child_at(col, row).set_bucket(buckets.get(key, MISSING))
+            return
         if self.grid:
             self.remove(self.grid)
             self.grid = None
-        groups = self.samples.get(self.account_id, (None, None, ""))[0]
         if not groups:
             return
         grid = Gtk.Grid(column_spacing=14, row_spacing=4)
@@ -295,6 +332,6 @@ class QuotaPanel(Gtk.Box):
             group.set_tooltip_text(name)
             grid.attach(group, 0, row, 1, 1)
             for col, key in enumerate(("5h", "weekly"), 1):
-                grid.attach(meter(buckets.get(key, Bucket("未提供"))), col, row, 1, 1)
+                grid.attach(QuotaMeter(buckets.get(key, MISSING)), col, row, 1, 1)
         self.grid = grid
         self.append(grid)

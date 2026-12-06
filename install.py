@@ -16,7 +16,7 @@ import tempfile
 APP_ID = "local.agy.Workspace"
 SOURCE = Path(__file__).resolve().parent / "app"
 FILES = (
-    "agy_ui.py", "agy_accounts.py", "agy_history.py", "agy_links.py",
+    "agy_statusline.py", "agy_ui.py", "agy_accounts.py", "agy_history.py", "agy_links.py",
     "agy_live_quota.py", "agy_quota.py", "agy_terminal.py", "agy_light_term.py",
     "statusline.py", "agy-light-term.zsh", "appearance.css", "workspace.svg",
 )

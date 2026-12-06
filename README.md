@@ -63,4 +63,6 @@ agy
 /usr/bin/python3 -m unittest discover -s tests
 ```
 
+要比较本机的额度面板刷新开销，在图形会话中运行 `/usr/bin/python3 tests/test_quota_performance.py --benchmark`。它使用模拟额度，报告五轮测试的中位耗时和整表重建次数。
+
 本项目是独立的社区前端，使用本机安装的 Google Antigravity CLI。项目源码及原创界面素材采用 [MIT 许可证](LICENSE)。
