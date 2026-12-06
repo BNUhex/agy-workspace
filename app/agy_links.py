@@ -3,7 +3,6 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 import re
-import shutil
 import socket
 from urllib.parse import unquote, urlsplit
 
@@ -121,54 +120,32 @@ def working_directory(terminal):
     return terminal.cwd
 
 
-def editor_command(link):
-    mime, _ = Gio.content_type_guess(os.fspath(link.path), None)
-    for kind in dict.fromkeys((mime, "text/plain")):
-        app = Gio.AppInfo.get_default_for_type(kind, False)
-        if not app:
-            continue
-        app_id = (app.get_id() or "").lower()
-        executable = shutil.which(app.get_executable() or "")
-        if not executable:
-            continue
-        if Path(executable).name in {"flatpak", "snap", "env", "sh", "bash"}:
-            # Let GIO expand the desktop entry's complete launch command.
-            return None
-        location = f"{link.line}:{link.column or 1}"
-        if app_id == "org.gnome.texteditor.desktop":
-            return [executable, str(link.path), f"+{location}"]
-        if app_id == "dev.zed.zed.desktop":
-            return [executable, f"{link.path}:{location}"]
-        if app_id in {"code.desktop", "code-insiders.desktop", "codium.desktop"}:
-            return [executable, "--goto", f"{link.path}:{location}"]
-    return None
-
-
 def open_link(parent, link):
-    def report(error):
-        if parent:
-            dialog = Gtk.AlertDialog(message="无法打开链接", detail=str(error))
-            dialog.show(parent)
-
-    if link.line:
-        argv = editor_command(link)
-        if argv:
-            try:
-                Gio.Subprocess.new(argv, Gio.SubprocessFlags.NONE)
-                return
-            except GLib.Error as exc:
-                report(exc)
-                return
-
     def finished(_source, result):
         try:
             Gio.AppInfo.launch_default_for_uri_finish(result)
         except GLib.Error as exc:
-            report(exc)
+            if parent:
+                Gtk.AlertDialog(message="无法打开链接", detail=str(exc)).show(parent)
 
-    display = parent.get_display() if parent else Gdk.Display.get_default()
-    context = display.get_app_launch_context() if display else None
-    Gio.AppInfo.launch_default_for_uri_async(link.uri, context, None, finished)
+    def launch_uri(uri):
+        display = parent.get_display() if parent else Gdk.Display.get_default()
+        context = display.get_app_launch_context() if display else None
+        Gio.AppInfo.launch_default_for_uri_async(uri, context, None, finished)
+
+    if link.path is None or link.path.is_dir():
+        launch_uri(link.uri)
+        return
+
+    def revealed(launcher, result):
+        try:
+            launcher.open_containing_folder_finish(result)
+        except GLib.Error:
+            # Some file managers can open a folder but cannot select an item.
+            launch_uri(link.path.parent.as_uri())
+
+    launcher = Gtk.FileLauncher.new(Gio.File.new_for_uri(link.uri))
+    launcher.open_containing_folder(parent, None, revealed)
 
 
 class TerminalLinks:
