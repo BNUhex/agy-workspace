@@ -1,0 +1,72 @@
+window { color: #27344a; }
+.rail { background-color: #eef1f8; }
+.brand { padding: 23px 10px 19px 14px; }
+.wordmark { font-family: "Adwaita Sans", sans-serif; font-size: 20px; font-weight: 680; letter-spacing: -0.7px; color: #24324c; }
+.wordmark-cli { font-family: "JetBrains Mono", monospace; font-size: 10px; font-weight: 700; color: #536690; letter-spacing: 0.4px; }
+.nav { padding: 10px 14px 0; }
+.new-session, .open-folder { box-shadow: none; border-radius: 9px; min-height: 33px; padding: 3px 13px; font-size: 13px; font-weight: 550; }
+.new-session { background: #e0e7fc; color: #2349a2; border: 1px solid #cbd7f5; }
+.new-session:hover { background: #d5e0fd; }
+.open-folder { background: transparent; color: #465471; border: 1px solid transparent; }
+.open-folder:hover, .session-row:hover { background: #e3e8f3; }
+.nav-heading { font-size: 11px; font-weight: 650; color: #65718a; padding: 28px 10px 9px; }
+.side-scroll { margin: 0 12px; }
+.session-list { background: transparent; }
+.session-row { padding: 10px 13px; margin: 2px 0; min-height: 18px; border-radius: 8px; color: #495670; font-size: 13px; }
+.session-row:selected { background: #dfe5f1; color: #243959; }
+.session-row:selected image { color: #4064aa; }
+.session-account { font-size: 11px; color: #5d6b83; }
+.main-pane { background-color: #ffffff; }
+.top { min-height: 43px; padding: 3px 8px 0 12px; }
+.top button, .card-head button { color: #5c6b80; }
+.crumb { color: #5e6a7b; font-family: "JetBrains Mono", "Noto Sans Mono CJK SC", monospace; font-size: 11px; }
+.account-switch > button { min-height: 25px; padding: 2px 10px; color: #405679; background: #eff3fa; border: 1px solid #dce3ee; border-radius: 15px; box-shadow: none; font-size: 12px; font-weight: 600; }
+.account-switch > button:hover, .account-switch > button:checked { color: #294b84; background: #e1e9f6; }
+.account-menu-body { min-width: 214px; padding: 4px; }
+.account-menu-heading { color: #5c6b81; font-size: 11px; font-weight: 650; padding: 4px 9px 5px; }
+.account-choice, .account-add { min-height: 29px; padding: 3px 9px; background: transparent; border: 0; border-radius: 7px; box-shadow: none; color: #364760; }
+.account-choice:hover, .account-add:hover { background: #edf1f8; }
+.account-choice.current { color: #294d8f; background: #e6edfa; }
+.account-menu-body separator { margin: 4px; background: #dce3ee; }
+.account-add { color: #335892; }
+.account-form { margin: 24px; }
+.account-form-title { font-size: 20px; font-weight: 700; color: #24334b; margin-bottom: 7px; }
+.account-form-hint { color: #5c6b81; font-size: 12px; }
+.account-error { color: #a33045; font-size: 12px; }
+.account-form-actions { margin-top: 9px; }
+.history-pane { margin: 19px; }
+.history-pane .account-form-title { margin: 0; }
+.history-list { background: #f7f9fc; border-radius: 10px; }
+.history-list row { border-radius: 6px; }
+.history-list row:selected { color: #213e70; background: #e2eaf7; }
+.history-row { min-height: 34px; padding: 3px 10px; }
+.history-date { color: #58667a; font-size: 11px; font-family: "JetBrains Mono", monospace; }
+.body-area { margin: 0 21px 20px; }
+.workspace-title { font-family: "Adwaita Sans", "Noto Sans CJK SC", sans-serif; color: #202b41; font-size: 25px; font-weight: 720; letter-spacing: -0.6px; margin: 0 2px 13px; }
+.terminal-card { background: #f8f9fc; border-radius: 13px; border: 1px solid #dce2ed; box-shadow: 0 2px 5px rgba(38,56,92,.045); }
+.card-head { min-height: 33px; background: #f0f3fa; border-radius: 12px 12px 0 0; padding: 3px 8px 3px 16px; border-bottom: 1px solid #dde4ef; }
+.card-title { font-size: 12px; font-weight: 650; color: #34435c; }
+.term-glyph { color: #496caa; }
+.card-head separator { margin: 8px 0; background: #d5dce8; min-width: 1px; }
+.status-dot { min-width: 7px; min-height: 7px; border-radius: 50%; background: #2b806b; }
+.status-dot.stopped { background: #8793a6; }
+.live-label { font-size: 11px; color: #4b655f; }
+.terminal-pad { margin: 12px 14px; }
+.end-bar { color: #4a5870; padding: 6px 0; }
+windowcontrols button { border-radius: 50%; }
+
+.welcome { background: #f8f9fc; }
+.welcome-title { color: #22334e; font-size: 26px; font-weight: 690; letter-spacing: -0.3px; margin-top: 1px; }
+.welcome-hint { color: #596980; font-size: 13px; }
+.keycap { color: #485d84; font-family: "JetBrains Mono", monospace; font-size: 11px; border: 1px solid #ccd5e4; border-radius: 4px; padding: 0px 5px; background: #ffffff; }
+
+.quota-panel { padding: 6px 14px 9px; margin-bottom: 10px; border: 1px solid #dce4ef; border-radius: 11px; background-color: #f6f8fc; }
+.quota-title { color: #354765; font-weight: 650; font-size: 12px; }
+.quota-updated, .quota-column { color: #586780; font-size: 11px; }
+.quota-refresh { min-width: 22px; min-height: 22px; padding: 1px; color: #49648a; }
+.quota-group { color: #354761; font-size: 12px; }
+.quota-value { color: #334764; font-family: "JetBrains Mono", monospace; font-size: 11px; min-width: 46px; }
+.quota-meter trough, .quota-meter progress { min-height: 4px; border-radius: 3px; border: 0; }
+.quota-meter trough { min-width: 28px; background-color: #dce4f0; }
+.quota-meter progress { background-color: #59847f; }
+.quota-meter.low progress { background-color: #af653b; }
