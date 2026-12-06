@@ -228,7 +228,9 @@ class TerminalLinks:
             self.press = None
             return False
         dx, dy = native.get_surface_transform()
-        local = native.translate_coordinates(self.terminal, sx + dx, sy + dy)
+        # The GDK surface includes client-side window shadows. Subtract the
+        # native widget origin in that surface before translating to VTE.
+        local = native.translate_coordinates(self.terminal, sx - dx, sy - dy)
         if not local:
             self.press = None
             return False
